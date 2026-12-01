@@ -1,0 +1,196 @@
+name: Build Van Chess iPadOS IPA
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16
+        run: |
+          XCODE_APP="$(ls -d /Applications/Xcode_16*.app /Applications/Xcode.app 2>/dev/null | head -n 1)"
+          echo "Selected Xcode: ${XCODE_APP}"
+          sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Cache Stockfish static libraries
+        id: cache-stockfish
+        uses: actions/cache@v4
+        with:
+          path: build/stockfish
+          key: stockfish-ios-v1-${{ hashFiles('scripts/build_stockfish_ios.sh', 'ThirdParty/Stockfish/**', 'ThirdParty/StockfishBridge/**') }}
+
+      - name: Build Stockfish for iOS and Simulator
+        if: steps.cache-stockfish.outputs.cache-hit != 'true'
+        run: |
+          chmod +x scripts/build_stockfish_ios.sh
+          bash scripts/build_stockfish_ios.sh
+
+      - name: Generate SupabaseConfig.plist
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          chmod +x scripts/generate_supabase_config.sh
+          bash scripts/generate_supabase_config.sh
+
+      - name: Generate Xcode project with XcodeGen
+        run: xcodegen generate
+
+      - name: Run ChessCore Swift Package tests (with deep perft)
+        run: |
+          mkdir -p dist/logs
+          CHESSCORE_DEEP_PERFT=1 swift test -c release --package-path Packages/ChessCore 2>&1 | tee dist/logs/chesscore.log
+
+      - name: Run VanChessOnline Swift Package tests
+        run: |
+          mkdir -p dist/logs
+          swift test --package-path Packages/VanChessOnline 2>&1 | tee dist/logs/vanchessonline.log
+
+      - name: Run Backend Chess & Authorization tests
+        run: |
+          mkdir -p dist/logs
+          node --version
+          node --experimental-strip-types --test backend/tests/chess.test.ts backend/tests/authz.test.ts 2>&1 | tee dist/logs/backend.log
+
+      - name: Pick available iPad simulator
+        id: sim
+        run: |
+          SIM_ID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          candidates = []
+          for runtime, devices in data.items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPad" in d.get("name", ""):
+                      candidates.append((runtime, d["name"], d["udid"]))
+          candidates.sort(reverse=True)
+          if not candidates:
+              sys.exit(1)
+          print(candidates[0][2])
+          ')"
+          echo "Selected simulator UDID: ${SIM_ID}"
+          echo "udid=${SIM_ID}" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "${SIM_ID}" || true
+
+      - name: Run VanChessTests on iPad Simulator
+        run: |
+          mkdir -p dist/logs
+          set -o pipefail
+          xcodebuild test \
+            -project VanChess.xcodeproj \
+            -scheme VanChess \
+            -only-testing:VanChessTests \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/DerivedDataSim \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO 2>&1 | tee dist/logs/unit-tests.log
+
+      - name: Run VanChessUITests on iPad Simulator
+        run: |
+          mkdir -p dist/logs
+          set -o pipefail
+          xcodebuild test \
+            -project VanChess.xcodeproj \
+            -scheme VanChess \
+            -only-testing:VanChessUITests \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/DerivedDataSim \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO 2>&1 | tee dist/logs/ui-tests.log
+
+      - name: Build Release iphoneos unsigned app
+        run: |
+          mkdir -p dist/logs
+          set -o pipefail
+          xcodebuild build \
+            -project VanChess.xcodeproj \
+            -scheme VanChess \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" 2>&1 | tee dist/logs/release-build.log
+
+      - name: Package IPA
+        run: |
+          chmod +x scripts/package_ipa.sh
+          bash scripts/package_ipa.sh \
+            build/DerivedData/Build/Products/Release-iphoneos/VanChess.app \
+            dist
+
+      - name: Validate IPA
+        run: |
+          chmod +x scripts/validate_ipa.sh
+          bash scripts/validate_ipa.sh dist/VanChess.ipa 2>&1 | tee dist/logs/validate-ipa.log
+
+      - name: Write Build Report
+        run: |
+          mkdir -p dist
+          {
+            echo "Van Chess iPadOS Build Report"
+            echo "============================="
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Ref: ${GITHUB_REF}"
+            echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+            echo "Runner: macos-15 (GitHub Actions)"
+            echo ""
+            echo "Toolchain:"
+            xcodebuild -version
+            swift --version | head -n 1
+            echo ""
+            echo "IPA Artifact:"
+            ls -lh dist/VanChess.ipa
+            echo "SHA-256:"
+            cat dist/SHA256.txt
+            echo ""
+            echo "IPA Validation Output:"
+            cat dist/logs/validate-ipa.log
+            echo ""
+            echo "ChessCore Package Tests (macOS Release + Deep Perft):"
+            grep -E "Executed [0-9]+ tests|Test Suite.*passed|Test Suite.*failed" dist/logs/chesscore.log | tail -n 10 || true
+            echo ""
+            echo "VanChessOnline Package Tests (macOS):"
+            grep -E "Executed [0-9]+ tests|Test Suite.*passed|Test Suite.*failed" dist/logs/vanchessonline.log | tail -n 10 || true
+            echo ""
+            echo "Backend Node 22 Tests:"
+            grep -E "^# (tests|pass|fail)" dist/logs/backend.log || true
+            echo ""
+            echo "VanChessTests (iPad Simulator):"
+            grep -E "Executed [0-9]+ tests|TEST SUCCEEDED|TEST FAILED" dist/logs/unit-tests.log | tail -n 10 || true
+            echo ""
+            echo "VanChessUITests (iPad Simulator):"
+            grep -E "Executed [0-9]+ tests|TEST SUCCEEDED|TEST FAILED" dist/logs/ui-tests.log | tail -n 10 || true
+            echo ""
+            echo "Note: Simulator tests ran on an iPad Simulator; physical iPad hardware testing was not performed on CI."
+          } > dist/Build-Report.txt
+          cat dist/Build-Report.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VanChess-iPadOS-IPA
+          path: |
+            dist/VanChess.ipa
+            dist/SHA256.txt
+            dist/Build-Report.txt

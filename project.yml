@@ -1,0 +1,155 @@
+name: VanChess
+options:
+  bundleIdPrefix: com.vanchess
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+  generateEmptyDirectories: false
+
+packages:
+  ChessCore:
+    path: Packages/ChessCore
+  VanChessOnline:
+    path: Packages/VanChessOnline
+
+targets:
+  VanChess:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: VanChess
+        excludes:
+          - "**/*.md"
+          - "Resources/**"
+          - "Info.plist"
+      - path: VanChess/Resources/Assets.xcassets
+      - path: VanChess/Resources/SupabaseConfig.plist
+        optional: true
+        buildPhase: resources
+      - path: VanChess/Resources/Data
+        type: folder
+        buildPhase: resources
+      - path: VanChess/Resources/Textures
+        type: folder
+        buildPhase: resources
+      - path: VanChess/Resources/Sounds
+        type: folder
+        buildPhase: resources
+      - path: VanChess/Resources/Music
+        type: folder
+        buildPhase: resources
+      - path: VanChess/Resources/Licenses
+        type: folder
+        buildPhase: resources
+      - path: VanChess/Resources/Localization
+    dependencies:
+      - package: ChessCore
+      - package: VanChessOnline
+    info:
+      path: VanChess/Info.plist
+      properties:
+        CFBundleDisplayName: Van Chess
+        CFBundleName: Van Chess
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen:
+          UIColorName: VCBackground
+          UIImageName: SplashLogo
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIRequiresFullScreen: false
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vanchess.game
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "2"
+        SWIFT_VERSION: "5.0"
+        ENABLE_BITCODE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_OBJC_BRIDGING_HEADER: VanChess/Engine/VanChess-Bridging-Header.h
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/VanChess/Engine"
+          - "$(SRCROOT)/ThirdParty/StockfishBridge"
+        LIBRARY_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/build/stockfish/$(PLATFORM_NAME)"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-lstockfish"
+          - "-lc++"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+
+  VanChessTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: VanChessTests
+    dependencies:
+      - target: VanChess
+      - package: ChessCore
+      - package: VanChessOnline
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vanchess.game.tests
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "2"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/VanChess.app/VanChess"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: NO
+
+  VanChessUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: VanChessUITests
+    dependencies:
+      - target: VanChess
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vanchess.game.uitests
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "2"
+        TEST_TARGET_NAME: VanChess
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: NO
+
+schemes:
+  VanChess:
+    build:
+      targets:
+        VanChess: all
+        VanChessTests: [test]
+        VanChessUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - VanChessTests
+        - VanChessUITests
+    archive:
+      config: Release

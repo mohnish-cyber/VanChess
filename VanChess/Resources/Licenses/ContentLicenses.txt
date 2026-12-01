@@ -1,0 +1,33 @@
+Van Chess — Third-Party & Original Content Licenses
+====================================================
+
+1. Opening Book Database (`VanChess/Resources/Data/eco.tsv`)
+------------------------------------------------------------
+Source:  Lichess Chess Openings (https://github.com/lichess-org/chess-openings)
+License: CC0 1.0 Universal (Public Domain Dedication)
+         https://creativecommons.org/publicdomain/zero/1.0/
+Notes:   Concatenated volumes a.tsv–e.tsv with a single `eco\tname\tpgn` header,
+         validated against standard FIDE chess rules.
+
+2. Tactical Puzzle Database (`VanChess/Resources/Data/puzzles.json`)
+--------------------------------------------------------------------
+Source:  Lichess Open Puzzle Database (https://database.lichess.org/#puzzles)
+License: CC0 1.0 Universal (Public Domain Dedication)
+         https://creativecommons.org/publicdomain/zero/1.0/
+Notes:   Curated and rules-validated subset of puzzles across ten training
+         categories (mateIn1, mateIn2, mateIn3, fork, pin, skewer,
+         discoveredAttack, endgame, opening, beginner) with original
+         human-readable SAN explanations generated for Van Chess.
+
+3. Original Van Chess Content & Assets
+--------------------------------------
+The following assets were created originally for the Van Chess project and
+require no external third-party attribution:
+- Featured Openings Guide (`VanChess/Resources/Data/featured_openings.json`)
+- Interactive Curriculum (`VanChess/Resources/Data/lessons.json`)
+- Procedural Seamless PBR Textures & Lighting Environments
+  (`VanChess/Resources/Textures/*.jpg`)
+- Synthesized Chess Sound Effects (`VanChess/Resources/Sounds/*.wav`)
+- Synthesized Ambient Music Loop (`VanChess/Resources/Music/ambient.m4a`)
+- App Icon, Splash Emblem, Splash Background & Color Palette
+  (`VanChess/Resources/Assets.xcassets/`)

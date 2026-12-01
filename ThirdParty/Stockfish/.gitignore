@@ -1,0 +1,12 @@
+# Downloaded NNUE network weights (fetched automatically by build scripts)
+*.nnue
+src/*.nnue
+
+# Build artifacts if built locally
+*.o
+src/*.o
+src/syzygy/*.o
+src/nnue/*.o
+src/nnue/features/*.o
+src/stockfish
+src/.depend

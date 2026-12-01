@@ -1,0 +1,33 @@
+# Build outputs & packaging
+build/
+dist/
+DerivedData/
+*.ipa
+*.xcarchive
+*.dSYM
+
+# Generated Xcode project (generated via XcodeGen from project.yml)
+VanChess.xcodeproj/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/**/.build/
+Packages/**/.swiftpm/
+
+# Stockfish NNUE weights (fetched & SHA-256 verified at build time)
+*.nnue
+
+# Generated runtime config (created by scripts/generate_supabase_config.sh)
+VanChess/Resources/SupabaseConfig.plist
+
+# Node / Python / OS
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+*.swp
+.env
+.env.*

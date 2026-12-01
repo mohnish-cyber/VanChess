@@ -1,0 +1,32 @@
+Stockfish Chess Engine — Open Source Notice
+============================================
+
+Component:    Stockfish
+Version:      17.1 (Git tag: sf_17.1, commit: 03e27488f3d21d8ff4dbf3065603afa21dbd0ef3)
+License:      GNU General Public License v3.0 (GPL-3.0-or-later)
+Upstream URL: https://github.com/official-stockfish/Stockfish
+Homepage:     https://stockfishchess.org/
+
+Copyright (C) 2004-2025 The Stockfish developers (see Stockfish-AUTHORS.txt).
+
+Source Availability
+-------------------
+The complete, unmodified Stockfish 17.1 engine source code is included in this
+repository under `ThirdParty/Stockfish/` (excluding the binary NNUE network
+weight files `nn-1c0000000000.nnue` and `nn-37f18f62d772.nnue`, which are
+downloaded verbatim from the official Stockfish network servers and SHA-256
+verified at build time by `scripts/build_stockfish_ios.sh`).
+
+Modifications
+-------------
+Engine source (`ThirdParty/Stockfish/`): None — unmodified upstream sf_17.1.
+Integration bridge (`ThirdParty/StockfishBridge/StockfishBridge.cpp` and
+`VanChess/Engine/StockfishBridge.h`): Added a C/C++ in-process UCI bridge that
+invokes Stockfish's UCI loop on a dedicated pthread with redirected std::cin
+and std::cout streambufs so Van Chess can embed Stockfish as a static library
+on iPadOS.
+
+License Text & Authors
+----------------------
+- Full GPLv3 license text: Stockfish-COPYING.txt (and ThirdParty/Stockfish/Copying.txt)
+- Authors list: Stockfish-AUTHORS.txt (and ThirdParty/Stockfish/AUTHORS)
