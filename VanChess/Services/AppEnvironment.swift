@@ -9,7 +9,7 @@ import Combine
 @MainActor
 final class AppEnvironment: ObservableObject {
     let persistence: PersistenceService
-    let settings: SettingsStore
+    var settings: SettingsStore
     let audio: AudioManager
     let haptics: HapticsManager
     let matchHistory: MatchHistoryStore
@@ -47,6 +47,7 @@ final class AppEnvironment: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 Task { @MainActor in
+                    self?.objectWillChange.send()
                     self?.syncAudioAndHaptics()
                 }
             }
