@@ -23,26 +23,27 @@ final class AppEnvironment: ObservableObject {
 
     init(
         persistence: PersistenceService = PersistenceService(),
-        settings: SettingsStore = SettingsStore(),
-        audio: AudioManager = .shared,
-        haptics: HapticsManager = .shared,
-        content: ContentLibrary = ContentLibrary(),
-        online: OnlineService = OnlineService()
+        settings: SettingsStore? = nil,
+        audio: AudioManager? = nil,
+        haptics: HapticsManager? = nil,
+        content: ContentLibrary? = nil,
+        online: OnlineService? = nil
     ) {
+        let resolvedSettings = settings ?? SettingsStore()
         self.persistence = persistence
-        self.settings = settings
-        self.audio = audio
-        self.haptics = haptics
+        self.settings = resolvedSettings
+        self.audio = audio ?? .shared
+        self.haptics = haptics ?? .shared
         self.matchHistory = MatchHistoryStore(persistence: persistence)
         self.statistics = StatisticsStore(persistence: persistence)
         self.puzzleProgress = PuzzleProgressStore(persistence: persistence)
         self.trainingProgress = TrainingProgressStore(persistence: persistence)
-        self.content = content
-        self.online = online
+        self.content = content ?? ContentLibrary()
+        self.online = online ?? OnlineService()
 
         syncAudioAndHaptics()
 
-        settings.objectWillChange
+        resolvedSettings.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 Task { @MainActor in
