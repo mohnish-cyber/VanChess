@@ -17,10 +17,64 @@ jobs:
 
       - name: Select Xcode 16
         run: |
-          XCODE_APP="$(ls -d /Applications/Xcode_16*.app /Applications/Xcode.app 2>/dev/null | head -n 1)"
+          ls -ld /Applications/Xcode*.app || true
+          XCODE_APP="$(python3 -c '
+          import glob, json, os, re, subprocess
+
+          apps = sorted(set(os.path.realpath(p) for p in glob.glob("/Applications/Xcode_16*.app")))
+          if os.path.exists("/Applications/Xcode.app"):
+              real_default = os.path.realpath("/Applications/Xcode.app")
+              if real_default not in apps:
+                  apps.append(real_default)
+
+          def parse_ver(s):
+              return tuple(int(x) for x in re.findall(r"\d+", s))
+
+          def app_ver_key(path):
+              return parse_ver(os.path.basename(path))
+
+          apps.sort(key=app_ver_key, reverse=True)
+
+          sim_versions = []
+          try:
+              out = subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "-j"], text=True)
+              for rt in json.loads(out).get("runtimes", []):
+                  if rt.get("isAvailable") and rt.get("platform") == "iOS":
+                      sim_versions.append(rt.get("version", ""))
+          except Exception:
+              pass
+
+          chosen = None
+          fallback = None
+          for app in apps:
+              try:
+                  env = dict(os.environ, DEVELOPER_DIR=f"{app}/Contents/Developer")
+                  ver_out = subprocess.check_output(["xcodebuild", "-version"], env=env, text=True)
+                  if not re.search(r"Xcode 16\.", ver_out):
+                      continue
+                  sdks = subprocess.check_output(["xcodebuild", "-showsdks"], env=env, text=True)
+                  m_sim = re.search(r"iphonesimulator(\d+\.\d+)", sdks)
+                  m_ios = re.search(r"iphoneos(\d+\.\d+)", sdks)
+                  if not (m_sim and m_ios):
+                      continue
+                  if fallback is None:
+                      fallback = app
+                  sdk_ver = parse_ver(m_sim.group(1))
+                  if any(parse_ver(v)[:2] == sdk_ver[:2] for v in sim_versions):
+                      chosen = app
+                      break
+                  if chosen is None and any(parse_ver(v)[:2] <= sdk_ver[:2] for v in sim_versions):
+                      chosen = app
+              except Exception:
+                  continue
+
+          print(chosen or fallback or "/Applications/Xcode.app")
+          ')"
           echo "Selected Xcode: ${XCODE_APP}"
           sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
           xcodebuild -version
+          xcodebuild -showsdks
+          xcrun simctl list runtimes
           swift --version
 
       - name: Install XcodeGen
@@ -69,22 +123,41 @@ jobs:
       - name: Pick available iPad simulator
         id: sim
         run: |
-          SIM_ID="$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          data = json.load(sys.stdin)["devices"]
+          SIM_INFO="$(python3 -c '
+          import json, re, subprocess, sys
+
+          sdks = subprocess.check_output(["xcodebuild", "-showsdks"], text=True)
+          m = re.search(r"iphonesimulator(\d+\.\d+)", sdks)
+          sdk_ver = tuple(int(x) for x in m.group(1).split(".")) if m else (99, 0)
+
+          runtimes_raw = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "-j"], text=True))
+          rt_versions = {}
+          for rt in runtimes_raw.get("runtimes", []):
+              if rt.get("isAvailable") and rt.get("platform") == "iOS":
+                  ver = tuple(int(x) for x in re.findall(r"\d+", rt.get("version", "")))
+                  rt_versions[rt["identifier"]] = ver
+
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True))["devices"]
           candidates = []
-          for runtime, devices in data.items():
-              if "iOS" not in runtime:
+          for runtime_id, devices in data.items():
+              if runtime_id not in rt_versions:
+                  continue
+              rver = rt_versions[runtime_id]
+              if rver[:2] > sdk_ver[:2]:
                   continue
               for d in devices:
                   if d.get("isAvailable") and "iPad" in d.get("name", ""):
-                      candidates.append((runtime, d["name"], d["udid"]))
+                      exact = 1 if rver[:2] == sdk_ver[:2] else 0
+                      candidates.append((exact, rver, d["name"], d["udid"], runtime_id))
           candidates.sort(reverse=True)
           if not candidates:
+              sys.stderr.write(f"No compatible iPad simulator found for SDK {sdk_ver}\n")
               sys.exit(1)
-          print(candidates[0][2])
+          c = candidates[0]
+          print(f"{c[3]}|{c[2]}|{c[4]}")
           ')"
-          echo "Selected simulator UDID: ${SIM_ID}"
+          SIM_ID="${SIM_INFO%%|*}"
+          echo "Selected simulator: ${SIM_INFO}"
           echo "udid=${SIM_ID}" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "${SIM_ID}" || true
 
